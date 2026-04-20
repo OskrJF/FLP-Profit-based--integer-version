@@ -49,7 +49,7 @@ RelocateScenarios::MoveInfoType RelocateScenarios::search_impl(FLP_Solution &sol
                         // --- INVERTED KILL SWITCH EXIT ---
                         // If the Adversary found an attack that pushes the cost above the Planner's threshold,
                         // stop searching. The Planner will throw this layout away.
-                        if (best_eval >= planner_cutoff - 1e-5)
+                        if (best_eval >= planner_cutoff)
                         {
                             return best_move_info;
                         }

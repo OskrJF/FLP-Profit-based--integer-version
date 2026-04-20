@@ -92,8 +92,8 @@ int MIPGUROBIGAP::evaluate(FLP_Solution &solution)
     // --- Pass 'true' to use the LP Cache ---
     int travel_cost = solveModel(solution, true);
 
-    if (travel_cost >= 1e8)
-        return 1000000000;
+    if (travel_cost >= INF_PENALTY)
+        return INF_PENALTY;
 
     return travel_cost + solution.get_open_cost();
 }
@@ -255,7 +255,7 @@ int MIPGUROBIGAP::uncapacitated_lower_bound(FLP_Solution &solution)
 
     for (int j = 0; j < num_customers_; j++)
     {
-        int min_travel_cost = 1000000000;
+        int min_travel_cost = INF_PENALTY;
 
         // Sparse Loop (Only check valid facilities for this customer)
         for (int i : valid_facilities_per_cust_[j])
@@ -269,6 +269,9 @@ int MIPGUROBIGAP::uncapacitated_lower_bound(FLP_Solution &solution)
                 }
             }
         }
+        if (min_travel_cost == INF_PENALTY)
+            return INF_PENALTY;
+
         ulb_cost += min_travel_cost;
     }
 
@@ -332,13 +335,13 @@ int MIPGUROBIGAP::solveModel(FLP_Solution &solution, bool use_cache)
     update(open_facilities, scenarios);
     model_->optimize();
 
-    int objVal = 1000000000; // Use high penalty for failure
+    int objVal = INF_PENALTY; // Use high penalty for failure
     if (model_->get(GRB_IntAttr_Status) == GRB_OPTIMAL)
     {
         objVal = model_->get(GRB_DoubleAttr_ObjVal);
     }
 
-    if (use_cache && objVal != 1000000000)
+    if (use_cache && objVal != INF_PENALTY)
     {
         solve_cache_[state_mask] = objVal;
     }
@@ -351,7 +354,7 @@ void MIPGUROBIGAP::solve(FLP_Solution &solution)
     // --- Pass 'false' because we need Gurobi to generate the assignments ---
     int obj = solveModel(solution, false);
 
-    if (obj < 1e8)
+    if (obj < INF_PENALTY)
     {
         extractSolution(solution);
     }
@@ -405,13 +408,21 @@ int MIPGUROBIGAP::pre_evaluate(FLP_Solution &solution)
         }
     }
 
-    // HEURISTIC PENALTY: Add massive cost for any unassigned customer
     for (int j = 0; j < num_customers_; j++)
     {
         if (!is_task_assigned_1_[j])
-            value_1 += 1000000000;
+        {
+            value_1 = INF_PENALTY;
+            break; // Stop immediately to stay within int limits
+        }
+    }
+    for (int j = 0; j < num_customers_; j++)
+    {
         if (!is_task_assigned_2_[j])
-            value_2 += 1000000000;
+        {
+            value_2 = INF_PENALTY;
+            break;
+        }
     }
 
     if (value_1 < value_2)
@@ -420,9 +431,7 @@ int MIPGUROBIGAP::pre_evaluate(FLP_Solution &solution)
         n_times_2_++;
     int heuristic_travel = min(value_1, value_2);
 
-    // --- NEW FIX: Flatten the heuristic penalty ---
-    if (heuristic_travel >= 1e8)
-        return 1000000000;
-    // ----------------------------------------------
+    if (heuristic_travel >= INF_PENALTY)
+        return INF_PENALTY;
     return min(value_1, value_2) + solution.get_open_cost();
 }

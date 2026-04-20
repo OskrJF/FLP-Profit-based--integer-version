@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+#define INF_PENALTY 1000000000
+#define MAX_MOVE_SIZE 100 // capacity of the ils::MoveInfo buffer
+
 struct Facility
 {
     int facility_id_;

@@ -5,12 +5,12 @@
 
 FLP_Solution::FLP_Solution(const FLP_Data *data) : data_(data)
 {
-    total_cost_ = 1000000000;
+    total_cost_ = INF_PENALTY;
     open_cost_ = 0.0;
     travel_cost_ = 0.0;
     facility_count_ = 0;
     scenario_count_ = 0;
-    pruning_cutoff_ = 1000000000;
+    pruning_cutoff_ = INF_PENALTY;
 
     if (data_ != nullptr)
     {

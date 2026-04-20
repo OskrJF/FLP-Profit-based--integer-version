@@ -28,7 +28,6 @@ FLP_Constructive::MoveInfoType FLP_Constructive::search_impl(
   return move_info;
 }
 
-extern void track_global_best(const FLP_Solution &sol);
 
 void FLP_Constructive::apply_impl(FLP_Solution &solution,
                                   const MoveInfoType &move_info)
@@ -69,7 +68,6 @@ void FLP_Constructive::apply_impl(FLP_Solution &solution,
   solver_->solve(solution);
   // std::cout << "[Constructive] First solve done. Unleashing the Adversary..." << std::endl;
   (*ls_scenarios_)(solution);
-  track_global_best(solution);
   // std::cout << "[Constructive] Initialization Complete! Total Cost: " << solution.get_total_cost() << "\n\n";
 }
 
@@ -117,11 +115,8 @@ int FLP_Constructive::biased_random_selection(vector<int> &vec)
     {
       int selected = vec[i];
 
-      // --- CLAIM 9: O(1) SWAP AND POP ---
-      // Overwrite the selected item with the last item, then pop the back.
       vec[i] = vec.back();
       vec.pop_back();
-      // ----------------------------------
 
       return selected;
     }

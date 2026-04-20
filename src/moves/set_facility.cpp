@@ -171,14 +171,13 @@ int SetFacility::evaluate_impl(FLP_Solution &solution,
   // --- PROPOSITION 7 check ---
   if (temporary_solution_.get_open_cost() >= best_eval_so_far)
   {
-    return 1000000000; // Updated to integer penalty
+    return INF_PENALTY;
   }
 
   temporary_solution_.update();
   solver_->solve(temporary_solution_);
 
   // --- PROPOSITION 8 check (FIXED) ---
-  // Pure integer comparison.
   if (temporary_solution_.get_total_cost() >= best_eval_so_far)
   {
     return temporary_solution_.get_total_cost();
@@ -211,11 +210,9 @@ SetFacility::MoveInfoType SetFacility::random_move_impl(FLP_Solution &solution)
   move_info.pos[0] = pos;
   move_info.val[0] = solution.get_open_facilities()[pos];
   move_info.has_move = true;
-  move_info.delta = 1000000000;
+  move_info.delta = INF_PENALTY;
   return move_info;
 }
-
-extern void track_global_best(const FLP_Solution &sol);
 
 void SetFacility::apply_impl(FLP_Solution &solution, const MoveInfoType &move_info)
 {
@@ -231,7 +228,7 @@ void SetFacility::apply_impl(FLP_Solution &solution, const MoveInfoType &move_in
   for (int i = 0; i < number_of_facilities; i++)
     solution.unset_scenario(i);
 
-  if (move_info.delta == 1000000000)
+  if (move_info.delta == INF_PENALTY)
   {
     solution.update();
     solver_->solve(solution);
@@ -251,5 +248,4 @@ void SetFacility::apply_impl(FLP_Solution &solution, const MoveInfoType &move_in
     solution.update();
     solver_->solve(solution);
   }
-  track_global_best(solution);
 }

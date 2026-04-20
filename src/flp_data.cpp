@@ -76,9 +76,6 @@ void FLP_Data::instantiate_data(string file_path, bool int_values)
         customers_[j].customer_profit_ = 4 * median;
     }
 
-    // Note: Since we natively parsed everything to ints,
-    // the old `if (int_values)` block is completely obsolete and removed.
-
     file.close();
 }
 

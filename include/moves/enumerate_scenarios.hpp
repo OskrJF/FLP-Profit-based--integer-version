@@ -9,7 +9,7 @@
 #include <vector>
 #include "flp_ads.hpp"
 
-class EnumerateScenarios : public ils::Move<EnumerateScenarios, FLP_Solution, 100> {
+class EnumerateScenarios : public ils::Move<EnumerateScenarios, FLP_Solution, MAX_MOVE_SIZE> {
 private:
     FLP_Data* data_;
     MIPGUROBIGAP* solver_;
@@ -20,10 +20,10 @@ private:
 public:
     EnumerateScenarios(FLP_Data* data, FLP_Ads* ads, MIPGUROBIGAP* solver);
 
-    ils::MoveInfo<100> search_impl(FLP_Solution& solution, bool (*improve_cmp)(double, double));
-    void apply_impl(FLP_Solution& solution, const ils::MoveInfo<100>& move_info);
-    double evaluate_impl(FLP_Solution& solution, const ils::MoveInfo<100>& move_info);
-    ils::MoveInfo<100> random_move_impl(FLP_Solution& solution);
+    ils::MoveInfo<MAX_MOVE_SIZE> search_impl(FLP_Solution& solution, bool (*improve_cmp)(double, double));
+    void apply_impl(FLP_Solution& solution, const ils::MoveInfo<MAX_MOVE_SIZE>& move_info);
+    double evaluate_impl(FLP_Solution& solution, const ils::MoveInfo<MAX_MOVE_SIZE>& move_info);
+    ils::MoveInfo<MAX_MOVE_SIZE> random_move_impl(FLP_Solution& solution);
     
-    double pre_eval(const ils::MoveInfo<100>& move_info);
+    double pre_eval(const ils::MoveInfo<MAX_MOVE_SIZE>& move_info);
 };

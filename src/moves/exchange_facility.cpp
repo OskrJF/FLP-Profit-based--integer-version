@@ -151,7 +151,7 @@ int ExchangeFacility::evaluate_impl(FLP_Solution &solution,
   // --- PROPOSITION 7: Fixed Cost Pruning ---
   if (temporary_solution_.get_open_cost() >= best_eval_so_far)
   {
-    return 1000000000; // Updated to integer penalty
+    return INF_PENALTY;
   }
 
   // Apply the swap...
@@ -171,7 +171,6 @@ int ExchangeFacility::evaluate_impl(FLP_Solution &solution,
   solver_->solve(temporary_solution_);
 
   // --- PROPOSITION 8: Lower Bound Pruning (FIXED) ---
-  // Pure integer comparison. No more 1e-5!
   if (temporary_solution_.get_total_cost() >= best_eval_so_far)
   {
     return temporary_solution_.get_total_cost();
@@ -195,11 +194,9 @@ ExchangeFacility::MoveInfoType ExchangeFacility::random_move_impl(FLP_Solution &
   move.pos[0] = solution.get_active_facility_id(rand() % n_open);
   move.pos[1] = solution.get_inactive_facility_id(rand() % (number_of_facilities - n_open));
   move.has_move = true;
-  move.delta = 1000000000;
+  move.delta = INF_PENALTY;
   return move;
 }
-
-extern void track_global_best(const FLP_Solution &sol);
 
 void ExchangeFacility::apply_impl(FLP_Solution &sol, const MoveInfoType &move_info)
 {
@@ -220,7 +217,7 @@ void ExchangeFacility::apply_impl(FLP_Solution &sol, const MoveInfoType &move_in
   for (int i = 0; i < n; i++)
     sol.unset_scenario(i);
 
-  if (move_info.delta == 1000000000)
+  if (move_info.delta == INF_PENALTY)
   {
     sol.update();
     solver_->solve(sol);
@@ -240,5 +237,4 @@ void ExchangeFacility::apply_impl(FLP_Solution &sol, const MoveInfoType &move_in
     sol.update();
     solver_->solve(sol);
   }
-  track_global_best(sol);
 }

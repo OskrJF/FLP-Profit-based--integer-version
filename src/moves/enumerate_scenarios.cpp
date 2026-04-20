@@ -7,7 +7,7 @@
 using namespace std;
 
 EnumerateScenarios::EnumerateScenarios(FLP_Data *data, FLP_Ads *ads, MIPGUROBIGAP *solver)
-    : ils::Move<EnumerateScenarios, FLP_Solution, 100>("EnumerateScenarios"),
+    : ils::Move<EnumerateScenarios, FLP_Solution, MAX_MOVE_SIZE>("EnumerateScenarios"),
       data_(data),
       ads_(ads),
       solver_(solver),
@@ -15,7 +15,7 @@ EnumerateScenarios::EnumerateScenarios(FLP_Data *data, FLP_Ads *ads, MIPGUROBIGA
 {
 }
 
-ils::MoveInfo<100> EnumerateScenarios::search_impl(FLP_Solution &solution, bool (*improve_cmp)(double, double))
+ils::MoveInfo<MAX_MOVE_SIZE> EnumerateScenarios::search_impl(FLP_Solution &solution, bool (*improve_cmp)(double, double))
 {
 
     int n = data_->get_number_of_facilities();
@@ -24,14 +24,14 @@ ils::MoveInfo<100> EnumerateScenarios::search_impl(FLP_Solution &solution, bool 
     double p_eval, eval, best_eval = solution.get_total_cost();
     temporary_solution_.deep_copy(solution);
 
-    ils::MoveInfo<100> move_info;
+    ils::MoveInfo<MAX_MOVE_SIZE> move_info;
     move_info.has_move = false;
-    for (int i = 0; i < 100; ++i)
+    for (int i = 0; i < MAX_MOVE_SIZE; ++i)
         move_info.val[i] = -1;
 
-    ils::MoveInfo<100> best_move_info;
+    ils::MoveInfo<MAX_MOVE_SIZE> best_move_info;
     best_move_info.has_move = false;
-    for (int i = 0; i < 100; ++i)
+    for (int i = 0; i < MAX_MOVE_SIZE; ++i)
         best_move_info.val[i] = -1;
 
     vector<int> elements_to_open_facilities(open_facilities, -1);
@@ -56,9 +56,9 @@ ils::MoveInfo<100> EnumerateScenarios::search_impl(FLP_Solution &solution, bool 
 
     while (scenario_mask < (1 << open_facilities))
     {
-        bitset<100> bits(scenario_mask);
+        bitset<MAX_MOVE_SIZE> bits(scenario_mask);
 
-        for (int i = 0; i < 100; ++i)
+        for (int i = 0; i < MAX_MOVE_SIZE; ++i)
             move_info.val[i] = -1;
 
         int k = 0;
@@ -82,7 +82,7 @@ ils::MoveInfo<100> EnumerateScenarios::search_impl(FLP_Solution &solution, bool 
                 move_info.has_move = true;
                 best_move_info = move_info;
                 is_new_best = true;
-                if (best_eval >= 1e8)
+                if (best_eval >= INF_PENALTY)
                     break;
             }
         }
@@ -97,16 +97,16 @@ ils::MoveInfo<100> EnumerateScenarios::search_impl(FLP_Solution &solution, bool 
     return best_move_info;
 }
 
-ils::MoveInfo<100> EnumerateScenarios::random_move_impl(FLP_Solution &solution)
+ils::MoveInfo<MAX_MOVE_SIZE> EnumerateScenarios::random_move_impl(FLP_Solution &solution)
 {
-    ils::MoveInfo<100> move_info;
+    ils::MoveInfo<MAX_MOVE_SIZE> move_info;
     move_info.has_move = false;
-    for (int i = 0; i < 100; ++i)
+    for (int i = 0; i < MAX_MOVE_SIZE; ++i)
         move_info.val[i] = -1;
     return move_info;
 }
 
-void EnumerateScenarios::apply_impl(FLP_Solution &solution, const ils::MoveInfo<100> &move_info)
+void EnumerateScenarios::apply_impl(FLP_Solution &solution, const ils::MoveInfo<MAX_MOVE_SIZE> &move_info)
 {
     for (int i = 0; i < solution.get_scenarios().size(); i++)
     {
@@ -120,7 +120,7 @@ void EnumerateScenarios::apply_impl(FLP_Solution &solution, const ils::MoveInfo<
     solver_->solve(solution);
 }
 
-double EnumerateScenarios::evaluate_impl(FLP_Solution &solution, const ils::MoveInfo<100> &move_info)
+double EnumerateScenarios::evaluate_impl(FLP_Solution &solution, const ils::MoveInfo<MAX_MOVE_SIZE> &move_info)
 {
 
     for (int i = 0; i < temporary_solution_.get_scenarios().size(); i++)
@@ -139,7 +139,7 @@ double EnumerateScenarios::evaluate_impl(FLP_Solution &solution, const ils::Move
     return eval;
 }
 
-double EnumerateScenarios::pre_eval(const ils::MoveInfo<100> &move_info)
+double EnumerateScenarios::pre_eval(const ils::MoveInfo<MAX_MOVE_SIZE> &move_info)
 {
 
     for (int i = 0; i < temporary_solution_.get_scenarios().size(); i++)
