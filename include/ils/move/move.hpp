@@ -3,31 +3,24 @@
 #include <chrono>
 #include <string>
 
-#include "ils/utils/memoization.hpp" 
+#include "../utils/memoization.hpp"
 #include "move_info.hpp"
 
 namespace ils {
 
-/**
- * CRTP Base class for all moves.
- * @tparam Derived The specific move class (e.g., ExchangeFacility).
- * @tparam SolutionType The solution class (e.g., FLP_Solution).
- * @tparam MAX_CHANGES Size of the move info arrays (e.g., 2 for a swap).
- */
 template <typename Derived, typename SolutionType, size_t MAX_CHANGES>
 class Move {
 public:
   using MoveInfoType = MoveInfo<MAX_CHANGES>;
 
-  std::string name_;
-  
-  MMD<MAX_CHANGES> mmd_;
+  std::string name;
+  MMD<MAX_CHANGES> mmd;
 
-  std::chrono::nanoseconds total_eval_time_{0};
-  std::chrono::nanoseconds total_search_time_{0};
-  std::chrono::nanoseconds total_apply_time_{0};
+  std::chrono::nanoseconds total_eval_time{0};
+  std::chrono::nanoseconds total_search_time{0};
+  std::chrono::nanoseconds total_apply_time{0};
 
-  explicit Move(std::string name) : name_(std::move(name)) {}
+  explicit Move(std::string name) : name(std::move(name)) {}
   virtual ~Move() = default;
 
   MoveInfoType search(SolutionType &solution,

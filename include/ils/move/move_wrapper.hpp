@@ -2,23 +2,30 @@
 
 #include <memory>
 #include <utility>
-#include "move.hpp" 
 
 namespace ils {
 
-
+// ======================================================
+// Type-erased interface (what LocalSearch sees)
+// ======================================================
 template <typename SolutionType> class MoveWrapper {
 public:
   virtual ~MoveWrapper() = default;
 
+  // Search best move and apply it if improving
   virtual bool apply_best(SolutionType &solution,
                           bool (*improve_cmp)(double, double)) = 0;
 
+  // Apply a random move
   virtual void apply_random(SolutionType &solution) = 0;
 
+  // Was the last search an enumeration?
   virtual bool last_was_enumeration() const = 0;
 };
 
+// ======================================================
+// Concrete wrapper (binds a MoveType with its MoveInfo)
+// ======================================================
 template <typename MoveType, typename SolutionType>
 class MoveWrapperImpl final : public MoveWrapper<SolutionType> {
 public:
@@ -28,7 +35,6 @@ public:
 
   bool apply_best(SolutionType &solution,
                   bool (*improve_cmp)(double, double)) override {
-    // std::cout << "move_wrapper.hpp::apply_best()_1"<< std:endl;
     last_move = move.search(solution, improve_cmp);
 
     if (!last_move.has_move)
@@ -49,10 +55,13 @@ public:
   }
 
 private:
-  MoveType move;         
-  MoveInfoType last_move{}; 
+  MoveType move;
+  MoveInfoType last_move{};
 };
 
+// ======================================================
+// Factory function (user-facing)
+// ======================================================
 template <typename SolutionType, typename MoveType>
 std::unique_ptr<MoveWrapper<SolutionType>> make_move(MoveType &&m) {
   return std::make_unique<
