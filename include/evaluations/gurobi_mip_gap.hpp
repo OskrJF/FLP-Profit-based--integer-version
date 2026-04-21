@@ -56,7 +56,7 @@ public:
     int cache_hits_ = 0;
     MIPGUROBIGAP(const MIPGUROBIGAP &) = delete;
     MIPGUROBIGAP &operator=(const MIPGUROBIGAP &) = delete;
-    int uncapacitated_lower_bound(FLP_Solution &solution);
+    int uncapacitated_upper_bound(FLP_Solution &solution);
     void solve(FLP_Solution &solution);
     int evaluate(FLP_Solution &solution);
     int pre_evaluate(FLP_Solution &solution);

@@ -50,8 +50,8 @@ ExchangeFacility::MoveInfoType ExchangeFacility::search_impl(
     return move_desc->moveInfo;
   }
 
-  double eval;
-  double best_eval = sol.get_total_cost();
+  int eval;
+  int best_eval = sol.get_total_cost();
   MoveInfoType best_move_info;
   best_move_info.has_move = false;
 
@@ -59,7 +59,7 @@ ExchangeFacility::MoveInfoType ExchangeFacility::search_impl(
   struct Candidate
   {
     MoveInfoType info;
-    double ulb;
+    int uub;
   };
   std::vector<Candidate> candidates;
 
@@ -84,12 +84,12 @@ ExchangeFacility::MoveInfoType ExchangeFacility::search_impl(
       temporary_solution_.set_open_facility(j);
       temporary_solution_.update();
 
-      double ulb = solver_->uncapacitated_lower_bound(temporary_solution_);
+      int uub = solver_->uncapacitated_upper_bound(temporary_solution_);
 
       // --- INVERTED PRUNING (Cost Minimization) ---
-      if (ulb < best_eval)
+      if (uub > best_eval)
       {
-        candidates.push_back({move_info, ulb});
+        candidates.push_back({move_info, uub});
       }
 
       // Undo move in-place
@@ -100,7 +100,7 @@ ExchangeFacility::MoveInfoType ExchangeFacility::search_impl(
 
   // --- INVERTED SORTING (Ascending) ---
   std::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b)
-            { return a.ulb < b.ulb; });
+            { return a.uub > b.uub; });
 
   // --- EXACT EVALUATION PHASE ---
   for (const auto &cand : candidates)
@@ -148,12 +148,6 @@ int ExchangeFacility::evaluate_impl(FLP_Solution &solution,
 
   temporary_solution_.deep_copy(solution);
 
-  // --- PROPOSITION 7: Fixed Cost Pruning ---
-  if (temporary_solution_.get_open_cost() >= best_eval_so_far)
-  {
-    return INF_PENALTY;
-  }
-
   // Apply the swap...
   bool is_open_1 = temporary_solution_.get_open_facility(pos_1);
   bool is_open_2 = temporary_solution_.get_open_facility(pos_2);
@@ -168,15 +162,25 @@ int ExchangeFacility::evaluate_impl(FLP_Solution &solution,
     temporary_solution_.close_facility(pos_1);
 
   temporary_solution_.update();
+
+  // --- PROPOSITION 7 (Profit Equivalent): UUB Pruning ---
+  // The maximum possible profit is bounded by the UUB.
+  int uub = solver_->uncapacitated_upper_bound(temporary_solution_);
+  if (uub <= best_eval_so_far)
+  {
+    return -INF_PENALTY; // Return massive negative profit
+  }
+ // Here we moved the swap logic above* the UUB calculation bc
+ // the UUB needs to evaluate the layout after* the sxap has occurred. 
+
   solver_->solve(temporary_solution_);
 
   // --- PROPOSITION 8: Lower Bound Pruning (FIXED) ---
-  if (temporary_solution_.get_total_cost() >= best_eval_so_far)
+  if (temporary_solution_.get_total_cost() <= best_eval_so_far)
   {
     return temporary_solution_.get_total_cost();
   }
 
-  // Find the worst-case travel cost
   (*local_search_scenarios_)(temporary_solution_);
 
   return temporary_solution_.get_total_cost();
@@ -194,7 +198,7 @@ ExchangeFacility::MoveInfoType ExchangeFacility::random_move_impl(FLP_Solution &
   move.pos[0] = solution.get_active_facility_id(rand() % n_open);
   move.pos[1] = solution.get_inactive_facility_id(rand() % (number_of_facilities - n_open));
   move.has_move = true;
-  move.delta = INF_PENALTY;
+  move.delta = -INF_PENALTY;
   return move;
 }
 
@@ -217,7 +221,7 @@ void ExchangeFacility::apply_impl(FLP_Solution &sol, const MoveInfoType &move_in
   for (int i = 0; i < n; i++)
     sol.unset_scenario(i);
 
-  if (move_info.delta == INF_PENALTY)
+  if (move_info.delta == -INF_PENALTY)
   {
     sol.update();
     solver_->solve(sol);

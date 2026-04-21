@@ -47,9 +47,8 @@ RelocateScenarios::MoveInfoType RelocateScenarios::search_impl(FLP_Solution &sol
                         }
 
                         // --- INVERTED KILL SWITCH EXIT ---
-                        // If the Adversary found an attack that pushes the cost above the Planner's threshold,
-                        // stop searching. The Planner will throw this layout away.
-                        if (best_eval >= planner_cutoff)
+                        // If the Adversary drops the profit below the Planner's threshold
+                        if (best_eval <= planner_cutoff)
                         {
                             return best_move_info;
                         }
@@ -115,16 +114,16 @@ int RelocateScenarios::evaluate_impl(FLP_Solution &temporary_solution, const Mov
     temporary_solution.swap_scenarios(pos_1, pos_2);
     temporary_solution.update();
 
-    int ulb = solver_->uncapacitated_lower_bound(temporary_solution);
+    int uub = solver_->uncapacitated_upper_bound(temporary_solution);
     int planner_cutoff = temporary_solution.get_pruning_cutoff();
 
     // --- INVERTED KILL SWITCH ---
-    // If the minimum possible cost (ULB) is already worse (higher) than the Planner's threshold,
-    // Gurobi's capacity constraints will only make the cost even higher. The layout is dead!
-    if (ulb >= planner_cutoff)
+    // If the MAXIMUM possible profit under this attack is already worse (<=) the Planner's
+    // cutoff threshold, capacity constraints will only drive the profit lower. The layout is dead!
+    if (uub <= planner_cutoff) 
     {
         temporary_solution.swap_scenarios(pos_1, pos_2); // Undo
-        return ulb;
+        return uub;
     }
 
     int eval = solver_->evaluate(temporary_solution);

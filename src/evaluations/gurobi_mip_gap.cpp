@@ -62,13 +62,15 @@ MIPGUROBIGAP::MIPGUROBIGAP(FLP_Data *data)
     sort(alternatives_1_.begin(), alternatives_1_.end(),
          [&](pair<int, int> a, pair<int, int> b)
          {
-             return travel_time_[a.first * num_customers_ + a.second] < travel_time_[b.first * num_customers_ + b.second];
+             return (customers_[a.second].customer_profit_ - travel_time_[a.first * num_customers_ + a.second]) >
+                    (customers_[b.second].customer_profit_ - travel_time_[b.first * num_customers_ + b.second]);
          });
 
     sort(alternatives_2_.begin(), alternatives_2_.end(),
          [&](pair<int, int> a, pair<int, int> b)
          {
-             return travel_time_[a.first * num_customers_ + a.second] < travel_time_[b.first * num_customers_ + b.second];
+             return (customers_[a.second].customer_profit_ - travel_time_[a.first * num_customers_ + a.second]) >
+                    (customers_[b.second].customer_profit_ - travel_time_[b.first * num_customers_ + b.second]);
          });
 
     // Build the mathematical model and apply initial settings
@@ -90,12 +92,13 @@ MIPGUROBIGAP::~MIPGUROBIGAP() {}
 int MIPGUROBIGAP::evaluate(FLP_Solution &solution)
 {
     // --- Pass 'true' to use the LP Cache ---
-    int travel_cost = solveModel(solution, true);
+    int assignment_profit = solveModel(solution, true);
 
-    if (travel_cost >= INF_PENALTY)
-        return INF_PENALTY;
+    if (assignment_profit <= -INF_PENALTY)
+        return -INF_PENALTY;
 
-    return travel_cost + solution.get_open_cost();
+    // Net Profit = Profit - Cost
+    return assignment_profit - solution.get_open_cost();
 }
 
 void MIPGUROBIGAP::start_heuristic(const std::vector<uint8_t> &open_facilities,
@@ -145,10 +148,11 @@ void MIPGUROBIGAP::build()
     {
         for (int j : valid_customers_per_fac_[i])
         {
-            objective += travel_time_[i * num_customers_ + j] * assignment_vars_[i][j];
+            // Maximize Profit - Distance
+            objective += (customers_[j].customer_profit_ - travel_time_[i * num_customers_ + j]) * assignment_vars_[i][j];
         }
     }
-    model_->setObjective(objective, GRB_MINIMIZE);
+    model_->setObjective(objective, GRB_MAXIMIZE); // profit maximiezation
 
     // 4. Customer Assignment Constraints (Sparse Loop on facilities per customer)
     for (int j = 0; j < num_customers_; j++)
@@ -247,35 +251,38 @@ void MIPGUROBIGAP::extractSolution(FLP_Solution &solution)
     solution.update();
 }
 
-int MIPGUROBIGAP::uncapacitated_lower_bound(FLP_Solution &solution)
+int MIPGUROBIGAP::uncapacitated_upper_bound(FLP_Solution &solution)
 {
-    int ulb_cost = 0;
+    int uub_profit = 0;
     const std::vector<uint8_t> &open_facilities = solution.get_open_facilities();
     const std::vector<uint8_t> &scenarios = solution.get_scenarios();
 
     for (int j = 0; j < num_customers_; j++)
     {
-        int min_travel_cost = INF_PENALTY;
+        int max_assignment_profit = -INF_PENALTY;
 
         // Sparse Loop (Only check valid facilities for this customer)
         for (int i : valid_facilities_per_cust_[j])
         {
             if (open_facilities[i] && !scenarios[i])
             {
-                int current_travel = travel_time_[i * num_customers_ + j];
-                if (current_travel < min_travel_cost)
+                // Core Profit Formula: Profit - Distance
+                int current_profit = customers_[j].customer_profit_ - travel_time_[i * num_customers_ + j];
+                if (current_profit > max_assignment_profit)
                 {
-                    min_travel_cost = current_travel;
+                    max_assignment_profit = current_profit;
                 }
             }
         }
-        if (min_travel_cost == INF_PENALTY)
-            return INF_PENALTY;
+        // If a customer cannot be assigned to ANY facility, this layout is invalid
+        if (max_assignment_profit == -INF_PENALTY)
+            return -INF_PENALTY;
 
-        ulb_cost += min_travel_cost;
+        uub_profit += max_assignment_profit;
     }
 
-    return ulb_cost + solution.get_open_cost();
+    // Net Profit = Assignment Profit - Opening Costs
+    return uub_profit - solution.get_open_cost();
 }
 
 void MIPGUROBIGAP::write_file(const std::vector<uint8_t> &open_facilities,
@@ -335,13 +342,13 @@ int MIPGUROBIGAP::solveModel(FLP_Solution &solution, bool use_cache)
     update(open_facilities, scenarios);
     model_->optimize();
 
-    int objVal = INF_PENALTY; // Use high penalty for failure
+    int objVal = -INF_PENALTY; // Use high negative penalty for failure
     if (model_->get(GRB_IntAttr_Status) == GRB_OPTIMAL)
     {
         objVal = model_->get(GRB_DoubleAttr_ObjVal);
     }
 
-    if (use_cache && objVal != INF_PENALTY)
+    if (use_cache && objVal != -INF_PENALTY)
     {
         solve_cache_[state_mask] = objVal;
     }
@@ -354,7 +361,7 @@ void MIPGUROBIGAP::solve(FLP_Solution &solution)
     // --- Pass 'false' because we need Gurobi to generate the assignments ---
     int obj = solveModel(solution, false);
 
-    if (obj < INF_PENALTY)
+    if (obj > -INF_PENALTY) // if valid profit
     {
         extractSolution(solution);
     }
@@ -387,7 +394,8 @@ int MIPGUROBIGAP::pre_evaluate(FLP_Solution &solution)
             !scenarios[facility] &&
             customers_[customer].customer_demand_ + loads_1_[facility] <= facilities_[facility].facility_capacity_)
         {
-            value_1 += travel_time_[facility * num_customers_ + customer];
+            // Accumulate proifig
+            value_1 += (customers_[customer].customer_profit_ - travel_time_[facility * num_customers_ + customer]);
             is_task_assigned_1_[customer] = true;
             loads_1_[facility] += customers_[customer].customer_demand_;
         }
@@ -402,7 +410,7 @@ int MIPGUROBIGAP::pre_evaluate(FLP_Solution &solution)
             !scenarios[facility] &&
             customers_[customer].customer_demand_ + loads_2_[facility] <= facilities_[facility].facility_capacity_)
         {
-            value_2 += travel_time_[facility * num_customers_ + customer];
+            value_2 += (customers_[customer].customer_profit_ - travel_time_[facility * num_customers_ + customer]);
             is_task_assigned_2_[customer] = true;
             loads_2_[facility] += customers_[customer].customer_demand_;
         }
@@ -412,7 +420,7 @@ int MIPGUROBIGAP::pre_evaluate(FLP_Solution &solution)
     {
         if (!is_task_assigned_1_[j])
         {
-            value_1 = INF_PENALTY;
+            value_1 = -INF_PENALTY;
             break; // Stop immediately to stay within int limits
         }
     }
@@ -420,18 +428,19 @@ int MIPGUROBIGAP::pre_evaluate(FLP_Solution &solution)
     {
         if (!is_task_assigned_2_[j])
         {
-            value_2 = INF_PENALTY;
+            value_2 = -INF_PENALTY;
             break;
         }
     }
 
-    if (value_1 < value_2)
+    if (value_1 > value_2)
         n_times_1_++;
-    else if (value_2 < value_1)
+    else if (value_2 > value_1)
         n_times_2_++;
-    int heuristic_travel = min(value_1, value_2);
+    int heuristic_profit = max(value_1, value_2);
 
-    if (heuristic_travel >= INF_PENALTY)
-        return INF_PENALTY;
-    return min(value_1, value_2) + solution.get_open_cost();
+    if (heuristic_profit <= -INF_PENALTY)
+        return -INF_PENALTY;
+    // Net Profit = Assignment Profit - Open Cost
+    return heuristic_profit - solution.get_open_cost();
 }

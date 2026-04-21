@@ -5,12 +5,12 @@
 
 FLP_Solution::FLP_Solution(const FLP_Data *data) : data_(data)
 {
-    total_cost_ = INF_PENALTY;
+    total_cost_ = -INF_PENALTY;
     open_cost_ = 0.0;
     travel_cost_ = 0.0;
     facility_count_ = 0;
     scenario_count_ = 0;
-    pruning_cutoff_ = INF_PENALTY;
+    pruning_cutoff_ = -INF_PENALTY;
 
     if (data_ != nullptr)
     {
@@ -45,7 +45,7 @@ FLP_Solution::FLP_Solution(const FLP_Data *data, std::vector<uint8_t> &open_faci
 
 FLP_Solution::FLP_Solution() : data_(nullptr)
 {
-    total_cost_ = 1e9;
+    total_cost_ = -1e9;
     open_cost_ = 0.0;
     travel_cost_ = 0.0;
     facility_count_ = 0;
@@ -139,7 +139,12 @@ void FLP_Solution::update_gap_cost()
     {
         if (is_assigned(j))
         {
-            travel_cost_ += data_->get_distance(get_assignment(j), j);
+            int assigned_fac = get_assignment(j);
+            int dist = data_->get_distance(assigned_fac, j);
+
+            travel_cost_ += dist;
+            // Accumulate the core profit: Customer Profit - Travel Distance
+            profit_ += data_->get_customer(j).customer_profit_ - dist;
         }
     }
 }
@@ -159,8 +164,8 @@ size_t FLP_Solution::compute_solution_hash()
 
 void FLP_Solution::update_total_cost()
 {
-    // Total Cost = Fixed Opening Costs + Variable Transportation Costs
-    total_cost_ = open_cost_ + travel_cost_;
+    // total_cost_ here represents Net Profit
+    total_cost_ = profit_ - open_cost_;
 }
 
 void FLP_Solution::print(std::ostream &os) const

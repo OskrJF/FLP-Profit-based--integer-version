@@ -54,8 +54,8 @@ int main(int argc, char *argv[])
   MIPGUROBIGAP solver(&data);
   FLP_Ads ads(&data);
 
-  auto improve_outer = ils::cmp::improve_min;
-  auto improve_adversary = ils::cmp::improve_max;
+  auto improve_outer = ils::cmp::improve_max; // Planner maximizes profit
+  auto improve_adversary = ils::cmp::improve_min; // Adversary minimizes profit
 
   // 3. Configure Adversary (Scenarios)
   std::vector<std::unique_ptr<ils::MoveWrapper<FLP_Solution>>> ls_scenarios_moves;
@@ -106,8 +106,8 @@ int main(int argc, char *argv[])
   std::chrono::duration<double> elapsed = end_time - start_time;
 
   // 8. Final Output
-  std::cout << "\n--- Final Robust Cost-Minimizing Solution ---" << std::endl;
-  std::cout << "Total Cost: " << std::fixed << std::setprecision(2) << best_solution.get_total_cost() << "\n";
+  std::cout << "\n--- Final Robust Profit-Maximizing Solution ---" << std::endl;
+  std::cout << "Total Profit: " << std::fixed << std::setprecision(2) << best_solution.get_total_cost() << "\n";
   std::cout << "Execution Time: " << std::fixed << std::setprecision(6) << elapsed.count() << "s" << std::endl;
 
   return 0;

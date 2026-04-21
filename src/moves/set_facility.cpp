@@ -51,16 +51,16 @@ SetFacility::MoveInfoType SetFacility::search_impl(FLP_Solution &solution,
     return move_desc->moveInfo;
   }
 
-  double eval;
-  double best_eval = solution.get_total_cost();
+  int eval;
+  int best_eval = solution.get_total_cost();
   MoveInfoType best_move_info;
   best_move_info.has_move = false;
 
-  // --- SMART ULB ORDERING ---
+  // --- SMART UUB ORDERING ---
   struct Candidate
   {
     MoveInfoType info;
-    double ulb;
+    int uub;
   };
   std::vector<Candidate> candidates;
 
@@ -92,14 +92,11 @@ SetFacility::MoveInfoType SetFacility::search_impl(FLP_Solution &solution,
     }
 
     temporary_solution_.update();
-    double ulb = solver_->uncapacitated_lower_bound(temporary_solution_);
+    int uub = solver_->uncapacitated_upper_bound(temporary_solution_);
 
-    // --- INVERTED PRUNING (Cost Minimization) ---
-    // If the theoretical minimum cost (ULB) is already worse (higher) than our
-    // current best, capacity constraints will only make it worse. Discard it.
-    if (ulb < best_eval)
+    if (uub > best_eval)
     {
-      candidates.push_back({move_info, ulb});
+      candidates.push_back({move_info, uub});
     }
 
     // Undo move to restore temporary_solution
@@ -109,10 +106,9 @@ SetFacility::MoveInfoType SetFacility::search_impl(FLP_Solution &solution,
       temporary_solution_.close_facility(i);
   }
 
-  // --- INVERTED SORTING (Ascending) ---
-  // Test layouts with the lowest theoretical cost first
+  // --- INVERTED SORTING (Descending) ---
   std::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b)
-            { return a.ulb < b.ulb; });
+            { return a.uub > b.uub; });
 
   // --- EXACT EVALUATION PHASE ---
   for (const auto &cand : candidates)
@@ -168,21 +164,27 @@ int SetFacility::evaluate_impl(FLP_Solution &solution,
   else
     temporary_solution_.set_open_facility(pos_1);
 
-  // --- PROPOSITION 7 check ---
-  if (temporary_solution_.get_open_cost() >= best_eval_so_far)
+  // --- PROPOSITION 7 (Profit Equivalent): UUB Pruning ---
+  // The maximum possible profit is bounded by the UUB.
+  int uub = solver_->uncapacitated_upper_bound(temporary_solution_);
+  if (uub <= best_eval_so_far)
   {
-    return INF_PENALTY;
+    return -INF_PENALTY; // Return massive negative profit
   }
 
   temporary_solution_.update();
   solver_->solve(temporary_solution_);
 
-  // --- PROPOSITION 8 check (FIXED) ---
-  if (temporary_solution_.get_total_cost() >= best_eval_so_far)
+  // --- PROPOSITION 8: Planner Profit Pruning ---
+  // Gurobi finds the best profit WITHOUT the adversary.
+  // The adversary will only close facilities and LOWER the profit.
+  // If the profit is ALREADY <= our best, the adversary will only make it worse. Prune!
+  if (temporary_solution_.get_total_cost() <= best_eval_so_far)
   {
     return temporary_solution_.get_total_cost();
   }
 
+  // Find the worst-case scenario (Adversary MINIMIZES this profit)
   (*local_search_scenarios_)(temporary_solution_);
 
   return temporary_solution_.get_total_cost();
@@ -210,7 +212,7 @@ SetFacility::MoveInfoType SetFacility::random_move_impl(FLP_Solution &solution)
   move_info.pos[0] = pos;
   move_info.val[0] = solution.get_open_facilities()[pos];
   move_info.has_move = true;
-  move_info.delta = INF_PENALTY;
+  move_info.delta = -INF_PENALTY;
   return move_info;
 }
 
@@ -228,7 +230,7 @@ void SetFacility::apply_impl(FLP_Solution &solution, const MoveInfoType &move_in
   for (int i = 0; i < number_of_facilities; i++)
     solution.unset_scenario(i);
 
-  if (move_info.delta == INF_PENALTY)
+  if (move_info.delta == -INF_PENALTY)
   {
     solution.update();
     solver_->solve(solution);
