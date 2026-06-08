@@ -83,14 +83,25 @@ FLP_Constructive::MoveInfoType FLP_Constructive::random_move_impl(
   return MoveInfoType();
 }
 
+// void FLP_Constructive::sort_facilities_idx(const vector<Facility> &facilities,
+//                                            vector<int> &indices)
+// {
+//   sort(indices.begin(), indices.end(), [&facilities](int i, int j)
+//        { return (facilities[i].facility_capacity_ /
+//                  facilities[i].facility_opening_cost_) >
+//                 (facilities[j].facility_capacity_ /
+//                  facilities[j].facility_opening_cost_); });
+// }
+
 void FLP_Constructive::sort_facilities_idx(const vector<Facility> &facilities,
                                            vector<int> &indices)
 {
   sort(indices.begin(), indices.end(), [&facilities](int i, int j)
-       { return (facilities[i].facility_capacity_ /
-                 facilities[i].facility_opening_cost_) >
-                (facilities[j].facility_capacity_ /
-                 facilities[j].facility_opening_cost_); });
+       { 
+         // Cross-multiplication to avoid division-by-zero vulnerabilities
+         return (facilities[i].facility_capacity_ * facilities[j].facility_opening_cost_) >
+                (facilities[j].facility_capacity_ * facilities[i].facility_opening_cost_); 
+       });
 }
 
 int FLP_Constructive::biased_random_selection(vector<int> &vec)
